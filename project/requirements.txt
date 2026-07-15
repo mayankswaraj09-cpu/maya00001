@@ -1,0 +1,7 @@
+# ─── Runtime dependencies ──────────────────────────────────────────────
+groq>=0.9.0          # Groq Python SDK (chat completions)
+python-dotenv>=1.0   # Loads GROQ_API_KEY from .env file
+
+# ─── Optional — only needed if you extend with vector-based RAG ────────
+# chromadb>=0.5
+# sentence-transformers>=2.7

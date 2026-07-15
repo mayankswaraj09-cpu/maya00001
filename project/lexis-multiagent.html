@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LexisMultiAgent // AI Legal Aid System</title>
+<style>
+  :root {
+    --bg-main: #090d16;
+    --bg-sidebar: #0f172a;
+    --bg-card: #1e293b;
+    --bg-input: #111827;
+    --accent: #3b82f6;
+    --text-main: #f8fafc;
+    --text-muted: #94a3b8;
+    --border: #334155;
+    --warning: #f59e0b;
+    --danger: #ef4444;
+    --success: #10b981;
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    background-color: var(--bg-main);
+    color: var(--text-main);
+    display: flex;
+    height: 100vh;
+    overflow: hidden;
+  }
+  .sidebar {
+    width: 340px; min-width: 340px;
+    background-color: var(--bg-sidebar);
+    border-right: 1px solid var(--border);
+    display: flex; flex-direction: column;
+    padding: 24px; gap: 24px; overflow-y: auto;
+  }
+  .logo { font-size: 1.3rem; font-weight: 700; display: flex; align-items: center; gap: 10px; }
+  .logo-accent { color: var(--accent); }
+  .section-label { font-size: 0.72rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1px; font-weight: 600; margin-bottom: 4px; display: block; }
+  .config-section { display: flex; flex-direction: column; gap: 6px; }
+  .api-input {
+    background-color: var(--bg-input); border: 1px solid var(--border);
+    color: var(--text-main); padding: 11px 12px; border-radius: 6px;
+    font-size: 0.9rem; outline: none; width: 100%; transition: border-color 0.2s;
+  }
+  .api-input:focus { border-color: var(--accent); }
+  .agent-selector { display: flex; flex-direction: column; gap: 8px; }
+  .agent-pill {
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px 12px; background: var(--bg-input);
+    border: 1px solid var(--border); border-radius: 6px;
+    font-size: 0.85rem; cursor: pointer; transition: all 0.2s; user-select: none;
+  }
+  .agent-pill.active { border-color: var(--accent); background: rgba(59,130,246,0.1); }
+  .dot { width: 8px; height: 8px; background: var(--text-muted); border-radius: 50%; flex-shrink: 0; }
+  .agent-pill.active .dot { background: var(--success); box-shadow: 0 0 8px var(--success); }
+  .stats-panel {
+    background-color: var(--bg-input); border: 1px solid var(--border);
+    padding: 14px; border-radius: 8px;
+    display: grid; grid-template-columns: 1fr 1fr; gap: 12px;
+    font-size: 0.78rem; color: var(--text-muted);
+  }
+  .stat-val { color: var(--text-main); font-weight: 700; font-size: 1.2rem; display: block; margin-top: 4px; }
+  .clear-btn {
+    background: transparent; color: var(--danger); border: 1px solid var(--danger);
+    padding: 10px; border-radius: 6px; cursor: pointer; font-weight: 600; font-size: 0.9rem; transition: background 0.2s;
+  }
+  .clear-btn:hover { background: rgba(239,68,68,0.1); }
+  .workspace { flex: 1; display: flex; flex-direction: column; min-width: 0; overflow: hidden; }
+  .header-bar {
+    padding: 18px 36px; border-bottom: 1px solid var(--border);
+    background-color: var(--bg-sidebar);
+    display: flex; align-items: center; justify-content: space-between; flex-shrink: 0;
+  }
+  .header-bar h2 { font-size: 1.15rem; font-weight: 600; }
+  .header-sub { font-size: 0.78rem; color: var(--text-muted); margin-top: 2px; }
+  .engine-status { font-size: 0.82rem; color: var(--success); font-weight: 600; white-space: nowrap; }
+  .dashboard-grid { flex: 1; overflow-y: auto; padding: 32px 36px; display: flex; flex-direction: column; gap: 20px; }
+  .disclaimer-box {
+    background-color: rgba(245,158,11,0.08); border-left: 4px solid var(--warning);
+    padding: 14px 16px; border-radius: 4px; font-size: 0.88rem; line-height: 1.55; color: #fef08a;
+  }
+  .disclaimer-label { font-weight: 700; }
+  .loader-wrapper {
+    display: none; align-items: center; gap: 12px;
+    padding: 14px 16px; background: var(--bg-card);
+    border: 1px solid var(--border); border-radius: 8px;
+  }
+  .spinner {
+    width: 20px; height: 20px; border: 3px solid var(--border);
+    border-top-color: var(--accent); border-radius: 50%;
+    animation: spin 0.8s linear infinite; flex-shrink: 0;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .loader-text { font-size: 0.88rem; color: var(--text-muted); }
+  .output-card { background-color: var(--bg-card); border: 1px solid var(--border); border-radius: 8px; padding: 24px; }
+  .card-title { font-size: 1.05rem; font-weight: 600; color: var(--accent); margin-bottom: 14px; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
+  .output-content { font-size: 0.93rem; line-height: 1.65; color: #e2e8f0; word-break: break-word; }
+  .output-content ul { margin-left: 22px; margin-top: 6px; margin-bottom: 6px; }
+  .output-content li { margin-bottom: 5px; }
+  .output-content h4 { color: var(--accent); margin: 14px 0 6px; font-size: 1rem; }
+  .console-area {
+    flex-shrink: 0; padding: 20px 36px 28px;
+    background-color: var(--bg-sidebar); border-top: 1px solid var(--border);
+    display: flex; flex-direction: column; gap: 10px;
+  }
+  .console-label { font-size: 0.78rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.9px; font-weight: 600; }
+  .input-row { display: flex; gap: 14px; }
+  .query-textarea {
+    flex: 1; background-color: var(--bg-input); border: 1px solid var(--border);
+    color: var(--text-main); padding: 11px 12px; border-radius: 6px;
+    font-size: 0.9rem; outline: none; resize: none; height: 68px;
+    font-family: inherit; transition: border-color 0.2s;
+  }
+  .query-textarea:focus { border-color: var(--accent); }
+  .execute-btn {
+    background-color: var(--success); color: #fff; border: none;
+    width: 110px; border-radius: 6px; cursor: pointer;
+    font-weight: 700; font-size: 0.92rem; transition: background 0.2s; flex-shrink: 0;
+  }
+  .execute-btn:hover:not(:disabled) { background-color: #059669; }
+  .execute-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  @media (max-width: 860px) {
+    body { flex-direction: column; height: auto; overflow: auto; }
+    .sidebar { width: 100%; min-width: unset; border-right: none; border-bottom: 1px solid var(--border); }
+    .workspace { height: auto; }
+    .dashboard-grid { padding: 20px; }
+    .console-area { padding: 16px 20px 20px; }
+    .header-bar { padding: 14px 20px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="sidebar">
+  <div class="logo">&#9878; <span class="logo-accent">Lexis</span>MultiAgent</div>
+  <div class="config-section">
+    <span class="section-label">Groq API Key</span>
+    <input class="api-input" type="password" id="api-key" placeholder="gsk_...">
+  </div>
+  <div class="config-section">
+    <span class="section-label">Active Orchestration Pipeline</span>
+    <div class="agent-selector">
+      <div class="agent-pill active" id="pill-router" data-scope="router"><div class="dot"></div><span>Master Routing &amp; Dispatcher</span></div>
+      <div class="agent-pill" id="pill-contract"   data-scope="contract"><div class="dot"></div><span>Contract Reviewer Agent</span></div>
+      <div class="agent-pill" id="pill-compliance" data-scope="compliance"><div class="dot"></div><span>Compliance Checker Agent</span></div>
+      <div class="agent-pill" id="pill-rag"        data-scope="rag"><div class="dot"></div><span>Q&amp;A Retrieval RAG Agent</span></div>
+      <div class="agent-pill" id="pill-case"       data-scope="case"><div class="dot"></div><span>Case Precedent Researcher</span></div>
+    </div>
+  </div>
+  <div class="stats-panel">
+    <div>Agent Executions<span id="exec-count" class="stat-val">0</span></div>
+    <div>Aggregated Tokens<span id="token-count" class="stat-val">0</span></div>
+  </div>
+  <button class="clear-btn" id="clear-btn">Reset Dashboard Environment</button>
+</div>
+
+<div class="workspace">
+  <div class="header-bar">
+    <div>
+      <h2 id="workspace-title">Master System Orchestrator Workspace</h2>
+      <div class="header-sub">Multi-Agent Legal AI Architecture</div>
+    </div>
+    <div class="engine-status">&#9679; Engine Ready</div>
+  </div>
+  <div class="dashboard-grid">
+    <div class="disclaimer-box">
+      <span class="disclaimer-label">&#9888; SYSTEM DISCLAIMER:</span>
+      This platform functions as an interactive multi-agent AI legal informational assistant.
+      The data and insights generated do not constitute formal legal advice, representation,
+      or an attorney-client relationship. Consult a qualified, licensed legal practitioner
+      for definitive counsel.
+    </div>
+    <div class="loader-wrapper" id="system-loader">
+      <div class="spinner"></div>
+      <div class="loader-text">Multi-agent routing logic processing&#8230;</div>
+    </div>
+    <div class="output-card">
+      <div class="card-title" id="card-header-title">Orchestrator Logs &amp; Output Stream</div>
+      <div class="output-content" id="card-body-text">
+        Initialize the system workflow by inputting a compound legal problem scenario below.
+        The system will dynamically split tasks across specialized operational multi-agents.
+      </div>
+    </div>
+  </div>
+  <div class="console-area">
+    <span class="console-label">Describe the contract dispute, compliance condition, or case problem to assess</span>
+    <div class="input-row">
+      <textarea class="query-textarea" id="system-input"
+        placeholder="Example: Review my lease clause stating landlord can enter without warning, and check if this violates tenant privacy laws..."></textarea>
+      <button class="execute-btn" id="run-btn">RUN GRAPH</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  var AGENT_PROMPTS = {
+    router:     'You are the Master Legal Orchestrator for an AI Legal Aid Multi-Agent System. Analyze the user payload and output a highly structured executive evaluation dashboard mapping out which specialized multi-agents are tracking this issue. Format cleanly using markdown with clear ## headers.',
+    contract:   'You are the Specialized Contract Reviewer Agent. Scan agreements, notices, or terms to uncover asymmetric liabilities, hidden obligations, and high-risk clauses. Provide an Executive Summary, Identified Risk Factors, and Actionable Negotiation Levers.',
+    compliance: 'You are the Specialized Compliance Checker Agent. Evaluate user activities, policies, or scenarios against legal codes and regulations. Begin with a clear status: COMPLIANT, HIGH RISK, or NON-COMPLIANT, then list statutory mismatches.',
+    rag:        'You are the Specialized Q&A RAG Agent. Address user queries using contextual fragments from verified statutory databases. Provide a Direct Answer and specify the Legal Foundation clearly.',
+    case:       "You are the Specialized Case Research Agent. Find judicial precedents matching the user's situation. Extract case titles, core decisions, and tactical impact."
+  };
+
+  var LABEL_MAP = {
+    router:     'Master System Orchestrator Workspace',
+    contract:   'Contract Reviewer Node Output',
+    compliance: 'Compliance Checker Node Output',
+    rag:        'Q&A Retrieval RAG Node Output',
+    case:       'Case Precedent Research Node Output'
+  };
+
+  var telemetry   = { executions: 0, tokens: 0 };
+  var activeScope = 'router';
+  var cache       = { router: '', contract: '', compliance: '', rag: '', case: '' };
+
+  // ── DOM refs ──
+  var runBtn      = document.getElementById('run-btn');
+  var clearBtn    = document.getElementById('clear-btn');
+  var apiKeyEl    = document.getElementById('api-key');
+  var inputEl     = document.getElementById('system-input');
+  var loaderEl    = document.getElementById('system-loader');
+  var bodyTextEl  = document.getElementById('card-body-text');
+  var headerTitle = document.getElementById('card-header-title');
+  var wsTitle     = document.getElementById('workspace-title');
+  var execCount   = document.getElementById('exec-count');
+  var tokenCount  = document.getElementById('token-count');
+
+  // ── Agent pill clicks ──
+  document.querySelectorAll('.agent-pill').forEach(function (pill) {
+    pill.addEventListener('click', function () {
+      switchAgentView(pill.getAttribute('data-scope'));
+    });
+  });
+
+  // ── Run button ──
+  runBtn.addEventListener('click', runPipeline);
+
+  // ── Enter key in textarea ──
+  inputEl.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); runPipeline(); }
+  });
+
+  // ── Clear / reset ──
+  clearBtn.addEventListener('click', function () {
+    cache       = { router: '', contract: '', compliance: '', rag: '', case: '' };
+    telemetry   = { executions: 0, tokens: 0 };
+    execCount.textContent  = '0';
+    tokenCount.textContent = '0';
+    inputEl.value = '';
+    switchAgentView('router');
+    bodyTextEl.textContent = 'Dashboard flushed. Enter a query below to begin.';
+  });
+
+  function switchAgentView(scope) {
+    document.querySelectorAll('.agent-pill').forEach(function (el) { el.classList.remove('active'); });
+    document.getElementById('pill-' + scope).classList.add('active');
+    activeScope = scope;
+    wsTitle.textContent     = LABEL_MAP[scope];
+    headerTitle.textContent = scope.toUpperCase() + ' Evaluation Substream';
+    if (cache[scope]) {
+      bodyTextEl.innerHTML = cache[scope];
+    } else {
+      bodyTextEl.textContent = 'No data yet for the ' + scope + ' agent. Run the graph below.';
+    }
+  }
+
+  function setRunning(state) {
+    runBtn.disabled        = state;
+    runBtn.textContent     = state ? 'RUNNING...' : 'RUN GRAPH';
+    loaderEl.style.display = state ? 'flex' : 'none';
+  }
+
+  function mdToHTML(text) {
+    // escape first, then apply formatting
+    var escaped = text
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
+
+    var lines = escaped.split('\n');
+    var out   = [];
+    var inUL  = false;
+
+    lines.forEach(function (line) {
+      var h2 = line.match(/^##\s+(.*)/);
+      var li = line.match(/^\s*[-*]\s+(.*)/);
+      var bold = function (s) { return s.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>'); };
+
+      if (h2) {
+        if (inUL) { out.push('</ul>'); inUL = false; }
+        out.push('<h4 style="color:var(--accent);margin:14px 0 6px;font-size:1rem;">' + bold(h2[1]) + '</h4>');
+      } else if (li) {
+        if (!inUL) { out.push('<ul>'); inUL = true; }
+        out.push('<li>' + bold(li[1]) + '</li>');
+      } else {
+        if (inUL) { out.push('</ul>'); inUL = false; }
+        var trimmed = line.trim();
+        if (trimmed === '') {
+          out.push('<br>');
+        } else {
+          out.push('<p style="margin:4px 0;">' + bold(trimmed) + '</p>');
+        }
+      }
+    });
+
+    if (inUL) out.push('</ul>');
+    return out.join('');
+  }
+
+  async function runPipeline() {
+    var input = inputEl.value.trim();
+    var key   = apiKeyEl.value.trim();
+
+    if (!input) { inputEl.focus(); return; }
+    if (!key)   { alert('Please enter your Groq API key in the sidebar field first.'); apiKeyEl.focus(); return; }
+
+    setRunning(true);
+    bodyTextEl.textContent = 'Processing\u2026';
+
+    try {
+      var response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Authorization': 'Bearer ' + key,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          model: 'llama-3.3-70b-versatile',
+          messages: [
+            { role: 'system', content: AGENT_PROMPTS[activeScope] },
+            { role: 'user',   content: input }
+          ],
+          temperature: 0.3,
+          max_tokens: 1200
+        })
+      });
+
+      if (!response.ok) {
+        var errJson = null;
+        try { errJson = await response.json(); } catch (e) { /* ignore */ }
+        var msg = (errJson && errJson.error && errJson.error.message)
+          ? errJson.error.message
+          : ('HTTP ' + response.status + ' — ' + response.statusText);
+        throw new Error(msg);
+      }
+
+      var data = await response.json();
+      var raw  = data.choices[0].message.content;
+      var html = mdToHTML(raw);
+
+      cache[activeScope]         = html;
+      bodyTextEl.innerHTML       = html;
+      telemetry.executions      += 1;
+      telemetry.tokens          += (data.usage ? data.usage.total_tokens : Math.ceil(raw.split(/\s+/).length * 1.35));
+      execCount.textContent      = telemetry.executions;
+      tokenCount.textContent     = telemetry.tokens;
+
+    } catch (err) {
+      bodyTextEl.textContent = 'Error: ' + err.message;
+    } finally {
+      setRunning(false);
+    }
+  }
+
+}());
+</script>
+</body>
+</html>
